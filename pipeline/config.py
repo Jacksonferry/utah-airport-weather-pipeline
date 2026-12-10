@@ -33,7 +33,7 @@ FIRST_RUN_LOOKBACK_HOURS = 72
 
 ### SILVER CONFIG ############################################################
 
-SILVER_PATH = "silver/earthquakes"
+SILVER_PATH = "silver/metar"
 SILVER_WATERMARK = "bronze_to_silver"
 
 

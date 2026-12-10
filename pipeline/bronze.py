@@ -1,7 +1,7 @@
 """
 bronze.py  (Layer 1 of 3)
 
-Pull every earthquake USGS added or changed since the last successful run
+Pull every Utah airport METAR report newer than the last successful run
 and save it exactly as received, one JSON record per line, partitioned by
 the time we LOADED it.
 """

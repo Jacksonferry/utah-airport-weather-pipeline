@@ -28,7 +28,7 @@ def get_logger(name):
 
 # ---------- Lake connection ----------
 def get_fs():
-    """Filesystem object for the data lake. Paths look like 'bronze/usgs/file.jsonl'."""
+    """Filesystem object for the data lake. Paths look like 'bronze/metar/file.jsonl'."""
     return AzureBlobFileSystem(
         account_name=config.STORAGE_ACCOUNT,
         account_key=config.STORAGE_KEY,
