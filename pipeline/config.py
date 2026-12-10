@@ -25,10 +25,10 @@ TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 ### BRONZE CONFIG ############################################################
 
 METAR_URL = "https://aviationweather.gov/api/site/metar"
-METAR_STATIONS = "KSLC,KLGU,KOGD"
+METAR_STATIONS = "KSLC,KLGU,KOGD,KPVU,KSGU,KCDC"
 BRONZE_PATH = "bronze/metar"
 BRONZE_WATERMARK = "metar_to_bronze"
-FIRST_RUN_LOOKBACK_HOURS = 4
+FIRST_RUN_LOOKBACK_HOURS = 72
 
 
 ### SILVER CONFIG ############################################################

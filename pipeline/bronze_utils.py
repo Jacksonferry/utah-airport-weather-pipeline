@@ -3,7 +3,7 @@ bronze_utils.py
 Functions used only by the Bronze layer.
 """
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from math import ceil
 
 import requests
@@ -26,25 +26,48 @@ def get_start_time(fs):
 
 
 def fetch_events(start):
-    # Size the history request from the saved cutoff. Include an extra hour
-    # for reports whose observation time precedes their receipt time.
-    elapsed_hours = (utils.now_utc() - start).total_seconds() / 3600
-    history_hours = max(1, ceil(elapsed_hours) + 1)
+    # Include an extra hour of observation history for late-arriving reports.
+    end = utils.now_utc().replace(microsecond=0)
+    elapsed_hours = (end - start).total_seconds() / 3600
+    hours_remaining = max(1, ceil(elapsed_hours) + 1)
+    stations = config.METAR_STATIONS.split(",")
+    events = []
 
-    response = requests.get(
-        config.METAR_URL,
-        params={"ids": config.METAR_STATIONS, "format": "json", "hours": history_hours},
-        headers={"User-Agent": "USU-DATA5330-UtahAirportWeather/1.0"},
-        timeout=60,
-    )
-    response.raise_for_status()
+    # Use the dated windows and small station batches that worked for the backfill.
+    window_end = end
+    while hours_remaining > 0:
+        window_hours = min(24, hours_remaining)
+        window_start = window_end - timedelta(hours=window_hours)
 
-    reports = [] if response.status_code == 204 else response.json()
-    events = [
-        report for report in reports
-        if datetime.fromisoformat(report["receiptTime"].replace("Z", "+00:00")) > start
-    ]
-    log.info("METAR returned %d reports, %d newer than %s", len(reports), len(events), start)
+        for offset in range(0, len(stations), 3):
+            response = requests.get(
+                config.METAR_URL,
+                params={
+                    "ids": ",".join(stations[offset:offset + 3]),
+                    "format": "json",
+                    "hours": window_hours,
+                    "date": window_end.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                },
+                headers={"User-Agent": "USU-DATA5330-UtahAirportWeather/1.0"},
+                timeout=60,
+            )
+            response.raise_for_status()
+            reports = [] if response.status_code == 204 else response.json()
+
+            # Use observation time to assign each report to one request window.
+            # Use receipt time to decide whether it is newer than the watermark.
+            for report in reports:
+                observed = datetime.fromtimestamp(report["obsTime"], timezone.utc)
+                received = datetime.fromisoformat(
+                    report["receiptTime"].replace("Z", "+00:00")
+                )
+                if window_start < observed <= window_end and received > start:
+                    events.append(report)
+
+        window_end = window_start
+        hours_remaining -= window_hours
+
+    log.info("METAR returned %d reports newer than %s", len(events), start)
     return events
 
 
