@@ -16,7 +16,7 @@ log = utils.get_logger("gold")
 OBSERVATION_COLUMNS = [
     "station_id", "station_name", "obs_ts", "event_date", "event_hr", "event_dow",
     "temp_c", "temp_f", "dewp_c", "dewp_f", "wind_dir_deg", "wind_speed_kt",
-    "wind_speed_mph", "visibility_miles", "altimeter_inhg", "sea_level_pressure_hpa",
+    "wind_speed_mph", "wind_gust_kt", "wind_gust_mph", "visibility_miles", "altimeter_inhg", "sea_level_pressure_hpa",
     "cloud_cover", "cloud_base_ft", "cloud_layer_count", "flight_category",
     "is_instrument", "is_low_visibility", "is_high_wind", "is_weather_alert",
     "metarType", "rawOb", "lat", "lon", "elevation_m", "receipt_delay_min", "load_ts",
@@ -43,6 +43,10 @@ def read_silver(fs, days):
     if not frames:
         return pd.DataFrame()
     silver = pd.concat(frames, ignore_index=True)
+    if "wind_gust_kt" not in silver.columns:
+        silver["wind_gust_kt"] = pd.NA
+    if "wind_gust_mph" not in silver.columns:
+        silver["wind_gust_mph"] = pd.NA
     log.info("Read %d Silver rows", len(silver))
     return silver
 
@@ -60,6 +64,7 @@ def build_hourly_summary(s):
         station_count=("station_id", "nunique"),
         avg_temp_f=("temp_f", "mean"),
         max_wind_mph=("wind_speed_mph", "max"),
+        max_wind_gust_mph=("wind_gust_mph", "max"),
         min_visibility_miles=("visibility_miles", "min"),
         instrument_count=("is_instrument", "sum"),
         low_visibility_count=("is_low_visibility", "sum"),
@@ -77,6 +82,7 @@ def build_station_daily(s):
         max_temp_f=("temp_f", "max"),
         avg_temp_f=("temp_f", "mean"),
         max_wind_mph=("wind_speed_mph", "max"),
+        max_wind_gust_mph=("wind_gust_mph", "max"),
         min_visibility_miles=("visibility_miles", "min"),
         instrument_count=("is_instrument", "sum"),
         alert_count=("is_weather_alert", "sum"),

@@ -49,7 +49,7 @@ def flatten(raw):
     """Select METAR fields and convert timestamps and numeric weather values."""
     columns = [
         "icaoId", "receiptTime", "obsTime", "reportTime", "temp", "dewp",
-        "wdir", "wspd", "visib", "altim", "slp", "qcField", "metarType",
+        "wdir", "wspd", "wgst", "visib", "altim", "slp", "qcField", "metarType",
         "rawOb", "lat", "lon", "elev", "name", "cover", "clouds", "fltCat",
         "load_ts",
     ]
@@ -61,6 +61,7 @@ def flatten(raw):
         "dewp": "dewp_c",
         "wdir": "wind_dir_deg",
         "wspd": "wind_speed_kt",
+        "wgst": "wind_gust_kt",
         "visib": "visibility",
         "altim": "altimeter_inhg",
         "slp": "sea_level_pressure_hpa",
@@ -76,7 +77,7 @@ def flatten(raw):
     df["load_ts"] = pd.to_datetime(df["load_ts"], utc=True, errors="coerce")
 
     numeric_columns = [
-        "temp_c", "dewp_c", "wind_dir_deg", "wind_speed_kt",
+        "temp_c", "dewp_c", "wind_dir_deg", "wind_speed_kt", "wind_gust_kt",
         "altimeter_inhg", "sea_level_pressure_hpa", "lat", "lon",
         "elevation_m", "qcField",
     ]
@@ -116,13 +117,14 @@ def add_columns(df):
     df["temp_f"] = df["temp_c"] * 9 / 5 + 32
     df["dewp_f"] = df["dewp_c"] * 9 / 5 + 32
     df["wind_speed_mph"] = df["wind_speed_kt"] * 1.15078
+    df["wind_gust_mph"] = df["wind_gust_kt"] * 1.15078
     df["receipt_delay_min"] = (df["receipt_ts"] - df["obs_ts"]).dt.total_seconds() / 60
 
     df["flight_category"] = df["flight_category"].fillna("UNKNOWN").str.upper()
     df["cloud_cover"] = df["cloud_cover"].fillna("UNKNOWN").str.upper()
     df["is_instrument"] = df["flight_category"].isin(["IFR", "LIFR"])
     df["is_low_visibility"] = df["visibility_miles"].fillna(float("inf")) <= 3
-    df["is_high_wind"] = df["wind_speed_kt"].fillna(0) >= 30
+    df["is_high_wind"] = (df[["wind_speed_kt", "wind_gust_kt"]].max(axis=1).fillna(0) >= 30)
     df["is_weather_alert"] = df["is_instrument"] | df["is_low_visibility"] | df["is_high_wind"]
     return df
 
