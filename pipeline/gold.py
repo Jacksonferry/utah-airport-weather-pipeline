@@ -3,7 +3,7 @@ gold.py  (Layer 3 of 3)
 
 Build the tables Tableau reads, partitioned by event_date.
 
-Gold has no watermark. USGS keeps revising earthquakes for a few days, so
+Gold has no watermark. late and corrected METAR reports can arrive after the fact, so
 every run simply REBUILDS the last GOLD_REBUILD_DAYS days from Silver and
 overwrites those day partitions. Older days never change.
 """
