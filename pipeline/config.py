@@ -40,5 +40,5 @@ SILVER_WATERMARK = "bronze_to_silver"
 ### GOLD CONFIG ##############################################################
 
 GOLD_PATH = "gold"
-GOLD_TABLES = ["events", "hourly_summary", "region_daily", "alerts"]
+GOLD_TABLES = ["observations", "hourly_summary", "station_daily", "alerts"]
 GOLD_REBUILD_DAYS = 3               # Gold rebuilds the last N days every run

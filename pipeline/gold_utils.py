@@ -12,13 +12,14 @@ import utils
 
 log = utils.get_logger("gold")
 
-# Columns kept in the event-level Gold tables (events and alerts)
-EVENT_COLUMNS = [
-    "id", "event_ts", "event_date", "event_hr", "event_dow", "mag", "mag_type", "mag_class",
-    "depth_km", "depth_class", "latitude", "longitude", "place", "nearest_place", "region",
-    "distance_km", "direction", "type", "status", "is_reviewed", "felt", "cdi", "mmi",
-    "alert", "tsunami", "sig", "is_felt", "is_significant", "nst", "gap", "rms", "dmin",
-    "net", "hours_to_update", "url", "load_ts",
+# Columns kept in the observation-level Gold tables (observations and alerts)
+OBSERVATION_COLUMNS = [
+    "station_id", "station_name", "obs_ts", "event_date", "event_hr", "event_dow",
+    "temp_c", "temp_f", "dewp_c", "dewp_f", "wind_dir_deg", "wind_speed_kt",
+    "wind_speed_mph", "visibility_miles", "altimeter_inhg", "sea_level_pressure_hpa",
+    "cloud_cover", "cloud_base_ft", "cloud_layer_count", "flight_category",
+    "is_instrument", "is_low_visibility", "is_high_wind", "is_weather_alert",
+    "metarType", "rawOb", "lat", "lon", "elevation_m", "receipt_delay_min", "load_ts",
 ]
 
 
@@ -32,53 +33,66 @@ def days_to_rebuild():
 
 def read_silver(fs, days):
     """Every Silver partition for the given days, as one DataFrame."""
-    frames = [utils.read_parquet_folder(fs, f"{config.SILVER_PATH}/event_date={day}/event_hr=*/*.parquet")
-              for day in days]
-    silver = pd.concat(frames)
+    frames = []
+    for day in days:
+        pattern = f"{config.SILVER_PATH}/event_date={day}/event_hr=*/*.parquet"
+        if not fs.glob(pattern):
+            log.info("No Silver partitions for %s", day)
+            continue
+        frames.append(utils.read_parquet_folder(fs, pattern))
+    if not frames:
+        return pd.DataFrame()
+    silver = pd.concat(frames, ignore_index=True)
     log.info("Read %d Silver rows", len(silver))
     return silver
 
 
 # ---------- One function per Gold table. Each takes one day of Silver, returns one DataFrame ----------
-def build_events(s):
-    """Cleaned event-level rows for the map and detail views."""
-    return s[EVENT_COLUMNS]
+def build_observations(s):
+    """Cleaned observation-level rows for the map and detail views."""
+    return s[OBSERVATION_COLUMNS]
 
 
 def build_hourly_summary(s):
-    """One row per hour."""
+    """One row per hour, across all stations."""
     return s.groupby(["event_date", "event_hr"]).agg(
-        event_count=("id", "count"),
-        max_mag=("mag", "max"),
-        avg_mag=("mag", "mean"),
-        avg_depth_km=("depth_km", "mean"),
-        felt_reports=("felt", "sum"),
-        reviewed_count=("is_reviewed", "sum"),
-        significant_count=("is_significant", "sum"),
+        observation_count=("station_id", "count"),
+        station_count=("station_id", "nunique"),
+        avg_temp_f=("temp_f", "mean"),
+        max_wind_mph=("wind_speed_mph", "max"),
+        min_visibility_miles=("visibility_miles", "min"),
+        instrument_count=("is_instrument", "sum"),
+        low_visibility_count=("is_low_visibility", "sum"),
+        high_wind_count=("is_high_wind", "sum"),
+        alert_count=("is_weather_alert", "sum"),
     ).reset_index()
 
 
-def build_region_daily(s):
-    """One row per region per day."""
-    return s.groupby(["event_date", "region"]).agg(
-        event_count=("id", "count"),
-        max_mag=("mag", "max"),
-        avg_mag=("mag", "mean"),
-        avg_depth_km=("depth_km", "mean"),
-        felt_reports=("felt", "sum"),
+def build_station_daily(s):
+    """One row per station per day."""
+    return s.groupby(["event_date", "station_id"]).agg(
+        station_name=("station_name", "first"),
+        observation_count=("station_id", "count"),
+        min_temp_f=("temp_f", "min"),
+        max_temp_f=("temp_f", "max"),
+        avg_temp_f=("temp_f", "mean"),
+        max_wind_mph=("wind_speed_mph", "max"),
+        min_visibility_miles=("visibility_miles", "min"),
+        instrument_count=("is_instrument", "sum"),
+        alert_count=("is_weather_alert", "sum"),
     ).reset_index()
 
 
 def build_alerts(s):
-    """Events worth a second look: PAGER alert, tsunami flag, or high significance."""
-    mask = s["alert"].notna() | (s["tsunami"] == 1) | s["is_significant"]
-    return s[mask][EVENT_COLUMNS]
+    """Observations worth a second look: IFR/LIFR, low visibility, or high wind."""
+    mask = s["is_weather_alert"].fillna(False).astype(bool)
+    return s[mask][OBSERVATION_COLUMNS]
 
 
 BUILDERS = {
-    "events": build_events,
+    "observations": build_observations,
     "hourly_summary": build_hourly_summary,
-    "region_daily": build_region_daily,
+    "station_daily": build_station_daily,
     "alerts": build_alerts,
 }
 
