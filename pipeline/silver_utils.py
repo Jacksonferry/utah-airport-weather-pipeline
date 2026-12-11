@@ -26,7 +26,7 @@ def read_new_bronze(fs, watermark):
     """Read only the Bronze lines newer than the watermark.
     Two filters: skip whole partition folders that are too old (partition
     pruning), then keep only rows whose load_ts is newer than the watermark."""
-    watermark_hour = watermark.replace(minute=0, second=0)
+    watermark_hour = watermark.replace(minute=0, second=0, microsecond=0)
     rows = []
     for path in fs.glob(f"{config.BRONZE_PATH}/load_date=*/load_hr=*/*.jsonl"):
         date_part = path.split("load_date=")[1][:10]            # 2026-11-01
@@ -109,9 +109,9 @@ def dedupe(df):
 
 def add_columns(df):
     """Partition keys and dashboard-friendly derived weather columns."""
-    df["obs_date"] = df["obs_ts"].dt.strftime("%Y-%m-%d")
-    df["obs_hr"] = df["obs_ts"].dt.strftime("%H")
-    df["obs_dow"] = df["obs_ts"].dt.day_name()
+    df["event_date"] = df["obs_ts"].dt.strftime("%Y-%m-%d")
+    df["event_hr"] = df["obs_ts"].dt.strftime("%H")
+    df["event_dow"] = df["obs_ts"].dt.day_name()
 
     df["temp_f"] = df["temp_c"] * 9 / 5 + 32
     df["dewp_f"] = df["dewp_c"] * 9 / 5 + 32
@@ -129,8 +129,8 @@ def add_columns(df):
 
 def write_partitions(fs, df):
     """Merge each touched observation partition with existing Silver data, then overwrite it."""
-    for (obs_date, obs_hr), new_part in df.groupby(["obs_date", "obs_hr"]):
-        path = f"{config.SILVER_PATH}/obs_date={obs_date}/obs_hr={obs_hr}/part-0.parquet"
+    for (event_date, event_hr), new_part in df.groupby(["event_date", "event_hr"]):
+        path = f"{config.SILVER_PATH}/event_date={event_date}/event_hr={event_hr}/part-0.parquet"
         if fs.exists(path):
             merged = dedupe(pd.concat([utils.read_parquet(fs, path), new_part], ignore_index=True))
         else:
