@@ -21,7 +21,7 @@ LOCATION = "canadacentral"
 VM_NAME = "pipeline-vm"
 VM_SIZE = "Standard_B2ps_v2"
 
-REPO_URL = "https://github.com/Jacksonferry/utah-airport-weather-pipeline/tree/main"
+REPO_URL = "https://github.com/Jacksonferry/utah-airport-weather-pipeline.git"
 REPO_SUBDIR = "pipeline"               # folder inside the repo that has bronze.py etc.
 
 logging.getLogger("azure").setLevel(logging.WARNING)   # hide the Azure SDK's HTTP chatter in task logs
